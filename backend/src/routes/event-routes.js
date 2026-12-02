@@ -1,20 +1,20 @@
-import { Router } from "express";
+import express from "express";
 import {
-  createEvent,
-  deleteEvent,
+  getAllEvents,
   getEventById,
-  getEvents,
-  getUpcomingEvents,
+  createEvent,
   updateEvent,
+  deleteEvent,
 } from "../controllers/event-controller.js";
+import { authenticate } from "../middleware/auth.js";
 
-const router = Router();
+const router = express.Router();
 
-router.get("/", getEvents);
-router.get("/upcoming", getUpcomingEvents); // /:id'den önce yazılmalı
+router.get("/", getAllEvents);
 router.get("/:id", getEventById);
-router.post("/", createEvent);
-router.patch("/:id", updateEvent);
-router.delete("/:id", deleteEvent);
+
+router.post("/", authenticate, createEvent);
+router.patch("/:id", authenticate, updateEvent);
+router.delete("/:id", authenticate, deleteEvent);
 
 export default router;

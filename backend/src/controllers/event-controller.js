@@ -1,127 +1,86 @@
-import mongoose from "mongoose";
 import Event from "../models/event-model.js";
-import { todayStart } from "../utils/date.js";
 
-const KORUNAN_ALANLAR = ["_id", "createdAt", "updatedAt", "__v"];
-
-function notFound(res) {
-  return res.status(404).json({ error: { message: "Event not found" } });
-}
-
-export async function getEvents(req, res, next) {
+// Tüm etkinlikleri getirme (GET /events)
+export const getAllEvents = async (req, res) => {
   try {
-    const { category, search } = req.query;
-    const filter = {};
-
-    if (category) {
-      filter.category = category;
-    }
-
-    if (search) {
-      const guvenli = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      filter.title = { $regex: guvenli, $options: "i" };
-    }
-
-    const events = await Event.find(filter).sort({ date: 1 });
-    res.json(events);
-  } catch (err) {
-    next(err);
+    const events = await Event.find();
+    return res.status(200).json(events);
+  } catch (error) {
+    return res.status(500).json({ error: { message: error.message } });
   }
-}
+};
 
-export async function getUpcomingEvents(req, res, next) {
+// Tek bir etkinliği getirme (GET /events/:id)
+export const getEventById = async (req, res) => {
   try {
-    const events = await Event.find({ date: { $gte: todayStart() } }).sort({
-      date: 1,
-      time: 1,
-    });
-    res.json(events);
-  } catch (err) {
-    next(err);
-  }
-}
-
-export async function getEventById(req, res, next) {
-  try {
-    if (!mongoose.isValidObjectId(req.params.id)) {
-      return notFound(res);
-    }
-
     const event = await Event.findById(req.params.id);
     if (!event) {
-      return notFound(res);
+      return res.status(404).json({ error: { message: "Etkinlik bulunamadı." } });
     }
-
-    res.json(event);
-  } catch (err) {
-    if (err.name === "CastError") {
-      return notFound(res);
-    }
-    next(err);
+    return res.status(200).json(event);
+  } catch (error) {
+    return res.status(500).json({ error: { message: error.message } });
   }
-}
+};
 
-export async function createEvent(req, res, next) {
+// Yeni etkinlik oluşturma (POST /events)
+export const createEvent = async (req, res) => {
   try {
-    const event = await Event.create(req.body);
-    res.status(201).json(event);
-  } catch (err) {
-    if (err.name === "ValidationError" || err.name === "CastError") {
-      return res.status(400).json({ error: { message: err.message } });
-    }
-    next(err);
+    const eventData = {
+      ...req.body,
+      owner: req.user.id,
+    };
+
+    const event = await Event.create(eventData);
+    return res.status(201).json(event);
+  } catch (error) {
+    return res.status(400).json({ error: { message: error.message } });
   }
-}
+};
 
-export async function updateEvent(req, res, next) {
+// Etkinlik güncelleme (PATCH /events/:id)
+export const updateEvent = async (req, res) => {
   try {
-    if (!mongoose.isValidObjectId(req.params.id)) {
-      return notFound(res);
+    const event = await Event.findById(req.params.id);
+    if (!event) {
+      return res.status(404).json({ error: { message: "Etkinlik bulunamadı." } });
     }
 
-    const body = req.body ?? {};
-    if (Object.keys(body).length === 0) {
-      return res.status(400).json({ error: { message: "Body is empty" } });
-    }
-
-    const korunan = Object.keys(body).filter((k) => KORUNAN_ALANLAR.includes(k));
-    if (korunan.length > 0) {
-      return res.status(400).json({
-        error: { message: `${korunan.join(", ")} cannot be changed` },
+    if (event.owner.toString() !== req.user.id) {
+      return res.status(403).json({
+        error: { message: "Bu etkinliği güncelleme yetkiniz yok." },
       });
     }
 
-    const event = await Event.findByIdAndUpdate(req.params.id, body, {
-      returnDocument: "after",
-      runValidators: true,
-    });
+    const updates = { ...req.body };
+    delete updates.owner;
 
-    if (!event) {
-      return notFound(res);
-    }
+    Object.assign(event, updates);
+    await event.save();
 
-    res.json(event);
-  } catch (err) {
-    if (err.name === "ValidationError" || err.name === "CastError") {
-      return res.status(400).json({ error: { message: err.message } });
-    }
-    next(err);
+    return res.status(200).json(event);
+  } catch (error) {
+    return res.status(400).json({ error: { message: error.message } });
   }
-}
+};
 
-export async function deleteEvent(req, res, next) {
+// Etkinlik silme (DELETE /events/:id)
+export const deleteEvent = async (req, res) => {
   try {
-    if (!mongoose.isValidObjectId(req.params.id)) {
-      return notFound(res);
-    }
-
-    const event = await Event.findByIdAndDelete(req.params.id);
+    const event = await Event.findById(req.params.id);
     if (!event) {
-      return notFound(res);
+      return res.status(404).json({ error: { message: "Etkinlik bulunamadı." } });
     }
 
-    res.status(204).end();
-  } catch (err) {
-    next(err);
+    if (event.owner.toString() !== req.user.id) {
+      return res.status(403).json({
+        error: { message: "Bu etkinliği silme yetkiniz yok." },
+      });
+    }
+
+    await event.deleteOne();
+    return res.status(204).send();
+  } catch (error) {
+    return res.status(500).json({ error: { message: error.message } });
   }
-}
+};
