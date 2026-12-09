@@ -1,8 +1,9 @@
 import axios from 'axios';
 
 const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL,
+  baseURL: import.meta.env.VITE_API_BASE_URL|| 'https://ders3-aqdo.onrender.com',
 });
+                                                                               
 
 // Her istek gönderilmeden önce localStorage'daki token'ı başlığa ekler
 apiClient.interceptors.request.use((config) => {
