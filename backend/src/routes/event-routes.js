@@ -1,5 +1,6 @@
 import express from "express";
 import {
+  getUpcomingEvents,
   getAllEvents,
   getEventById,
   createEvent,
@@ -10,6 +11,7 @@ import { authenticate } from "../middleware/auth.js";
 
 const router = express.Router();
 
+router.get("/upcoming", getUpcomingEvents);
 router.get("/", getAllEvents);
 router.get("/:id", getEventById);
 

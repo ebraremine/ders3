@@ -9,9 +9,11 @@ export default function EventCard({ event }: { event: CampusEvent }) {
       <div className="etkinlik-icerik">
         <span className="rozet">{event.category}</span>
         <h3>{event.title}</h3>
-        <p className="tarih-yer">{formatDate(event.date)} · {event.location}</p>
+        <p className="tarih-yer">
+          {formatDate(event.date)} · {event.time} · {event.location}
+        </p>
         <p className="ozet">{event.description}</p>
-        <Link to={`/events/${event.id}`} className="buton">
+        <Link to={`/events/${event._id}`} className="detay-link">
           Detayları Gör
         </Link>
       </div>

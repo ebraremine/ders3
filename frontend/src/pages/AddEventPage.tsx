@@ -17,9 +17,18 @@ export default function AddEventPage() {
   const { addEvent } = useEvents();
   const navigate = useNavigate();
 
-  function handleSubmit(data: EventFormData) {
-    addEvent(data);
-    navigate("/admin");
+  async function handleSubmit(data: EventFormData) {
+    const result: unknown = await addEvent(data);
+    if (
+      result &&
+      typeof result === "object" &&
+      "_id" in result &&
+      typeof (result as { _id?: unknown })._id === "string"
+    ) {
+      navigate(`/events/${(result as { _id: string })._id}`);
+    } else {
+      navigate("/admin");
+    }
   }
 
   return (

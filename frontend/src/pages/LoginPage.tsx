@@ -1,16 +1,26 @@
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import { getErrorMessage } from "../api/client";
 
 export default function LoginPage() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { login } = useAuth();
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
-  const [sent, setSent] = useState(false);
+  const [apiError, setApiError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  function handleSubmit(e: FormEvent) {
+  const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname || "/";
+
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    const found: typeof errors = {};
+    setApiError("");
 
+    const found: typeof errors = {};
     if (!email.includes("@")) {
       found.email = "Geçerli bir e-posta girin.";
     }
@@ -19,13 +29,32 @@ export default function LoginPage() {
     }
 
     setErrors(found);
-    setSent(Object.keys(found).length === 0);
+    if (Object.keys(found).length > 0) return;
+
+    setSubmitting(true);
+    try {
+      await login({
+        email: email.trim(),
+        password,
+      });
+      navigate(from, { replace: true });
+    } catch (err) {
+      setApiError(getErrorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
     <div className="auth-sayfasi">
       <h2 className="bolum-baslik">Giriş Yap</h2>
-      {sent && <p className="mesaj mesaj-basari">Gerçek giriş Sprint 10'da aktif olacaktır.</p>}
+
+      {apiError && (
+        <p className="hata-mesaj" role="alert">
+          {apiError}
+        </p>
+      )}
+
       <form onSubmit={handleSubmit} noValidate className="etkinlik-formu">
         <div className="form-grup">
           <label htmlFor="email">E-posta</label>
@@ -49,10 +78,13 @@ export default function LoginPage() {
           />
           {errors.password && <span className="hata-metni">{errors.password}</span>}
         </div>
-        <button type="submit" className="buton">Giriş Yap</button>
+        <button type="submit" className="buton" disabled={submitting}>
+          {submitting ? "Giriş yapılıyor..." : "Giriş Yap"}
+        </button>
       </form>
       <div className="auth-linkler" style={{ marginTop: "1rem" }}>
-        <Link to="/forgot-password">Şifremi unuttum</Link> · <Link to="/register">Hesabın yok mu? Kayıt ol</Link>
+        <Link to="/forgot-password">Şifremi unuttum</Link> ·{" "}
+        <Link to="/register">Hesabın yok mu? Kayıt ol</Link>
       </div>
     </div>
   );

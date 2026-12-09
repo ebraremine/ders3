@@ -1,11 +1,12 @@
-import { useState, type ChangeEvent, type FormEvent } from "react";
+import { useState, useEffect, type ChangeEvent, type FormEvent } from "react";
 import type { EventFormData, EventFormErrors, Category } from "../../types/campus-event";
 import { validateEvent } from "../../utils/validate-event";
+import { getErrorMessage } from "../../api/client";
 
 interface Props {
   initialData: EventFormData;
   submitText: string;
-  onSubmit: (data: EventFormData) => void;
+  onSubmit: (data: EventFormData) => Promise<void> | void;
 }
 
 const categories: Category[] = ["Seminer", "Atölye", "Söyleşi", "Yarışma"];
@@ -13,6 +14,12 @@ const categories: Category[] = ["Seminer", "Atölye", "Söyleşi", "Yarışma"];
 export default function EventForm({ initialData, submitText, onSubmit }: Props) {
   const [data, setData] = useState<EventFormData>(initialData);
   const [errors, setErrors] = useState<EventFormErrors>({});
+  const [apiError, setApiError] = useState<string>("");
+  const [submitting, setSubmitting] = useState<boolean>(false);
+
+  useEffect(() => {
+    setData(initialData);
+  }, [initialData]);
 
   function handleChange(
     e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
@@ -21,18 +28,33 @@ export default function EventForm({ initialData, submitText, onSubmit }: Props) 
     setData((prev) => ({ ...prev, [name]: value }));
   }
 
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    setApiError("");
+
     const foundErrors = validateEvent(data);
     setErrors(foundErrors);
 
-    if (Object.keys(foundErrors).length === 0) {
-      onSubmit(data);
+    if (Object.keys(foundErrors).length > 0) return;
+
+    setSubmitting(true);
+    try {
+      await onSubmit(data);
+    } catch (err) {
+      setApiError(getErrorMessage(err));
+    } finally {
+      setSubmitting(false);
     }
   }
 
   return (
     <form className="etkinlik-formu" onSubmit={handleSubmit} noValidate>
+      {apiError && (
+        <p className="hata-mesaj" role="alert">
+          {apiError}
+        </p>
+      )}
+
       <div className="form-grup">
         <label htmlFor="title">Etkinlik Adı</label>
         <input
@@ -57,7 +79,9 @@ export default function EventForm({ initialData, submitText, onSubmit }: Props) 
         >
           <option value="">Seçiniz</option>
           {categories.map((c) => (
-            <option key={c} value={c}>{c}</option>
+            <option key={c} value={c}>
+              {c}
+            </option>
           ))}
         </select>
         {errors.category && <span className="hata-metni">{errors.category}</span>}
@@ -132,7 +156,9 @@ export default function EventForm({ initialData, submitText, onSubmit }: Props) 
         {errors.description && <span className="hata-metni">{errors.description}</span>}
       </div>
 
-      <button type="submit" className="buton">{submitText}</button>
+      <button type="submit" className="buton" disabled={submitting}>
+        {submitting ? "Kaydediliyor..." : submitText}
+      </button>
     </form>
   );
 }
